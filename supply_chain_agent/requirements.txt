@@ -1,0 +1,17 @@
+# 跨境电商供应链优化系统依赖
+
+# 核心框架
+langgraph>=0.2.0
+langchain>=0.3.0
+langchain-openai>=0.2.0
+langchain-core>=0.3.0
+
+# 数据模型
+pydantic>=2.0.0
+
+# 测试
+pytest>=7.0.0
+pytest-cov>=4.0.0
+
+# 可选：智谱AI支持
+# zhipuai>=2.0.0
