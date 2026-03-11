@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from supply_chain_agent.graph import create_supply_chain_graph, run_supply_chain_optimization
 from supply_chain_agent.models.state import create_initial_state, get_state_summary
 from supply_chain_agent.utils.logger import setup_logger, get_logger
+from supply_chain_agent.utils.config import get_config, use_zhipu, use_openai
 
 
 def print_header(title: str):
@@ -214,21 +215,18 @@ def run_demo_with_llm():
     """使用LLM运行演示"""
     print_header("跨境电商供应链优化系统 - 完整演示 (含LLM)")
 
-    # 检查API密钥
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        print("""
-⚠️  未检测到 OPENAI_API_KEY 环境变量
+    # 获取当前配置
+    config = get_config()
+    provider = config.llm.provider
+    model_name = config.llm.model_name
 
-请设置环境变量后重试:
-  export OPENAI_API_KEY='your-api-key'
+    print(f"""
+本演示将使用LLM进行智能决策。
 
-或者运行无LLM演示版本。
-""")
-        return
-
-    print("""
-本演示将使用GPT-4进行智能决策。
+当前配置:
+• Provider: {provider}
+• Model: {model_name}
+• Base URL: {config.llm.base_url or 'default'}
 
 系统特性：
 • 使用LLM进行需求预测分析
@@ -240,7 +238,20 @@ def run_demo_with_llm():
     try:
         from langchain_openai import ChatOpenAI
 
-        llm = ChatOpenAI(model="gpt-4o", temperature=0.7)
+        # 使用配置中的LLM设置
+        llm_kwargs = {
+            "model": config.llm.model_name,
+            "temperature": config.llm.temperature,
+            "max_tokens": config.llm.max_tokens,
+            "api_key": config.llm.api_key,
+        }
+
+        if config.llm.base_url:
+            llm_kwargs["base_url"] = config.llm.base_url
+
+        llm = ChatOpenAI(**llm_kwargs)
+
+        print(f"✓ LLM初始化成功: {model_name}")
 
         # 运行优化
         print_section("开始供应链优化")
@@ -257,7 +268,9 @@ def run_demo_with_llm():
 
     except Exception as e:
         print(f"\n❌ 执行出错: {e}")
-        print("请检查API密钥和网络连接。")
+        import traceback
+        traceback.print_exc()
+        print("\n请检查API密钥和网络连接。")
 
 
 def main():
@@ -268,7 +281,14 @@ def main():
     parser.add_argument(
         "--with-llm",
         action="store_true",
-        help="使用LLM运行演示（需要OPENAI_API_KEY）",
+        help="使用LLM运行演示",
+    )
+    parser.add_argument(
+        "--provider",
+        type=str,
+        default="zhipu",
+        choices=["zhipu", "openai"],
+        help="LLM提供商 (默认: zhipu)",
     )
     parser.add_argument(
         "--visualize",
@@ -294,6 +314,12 @@ def main():
     # 设置日志
     setup_logger(level=20)  # INFO level
 
+    # 设置LLM提供商
+    if args.provider == "zhipu":
+        use_zhipu()
+    elif args.provider == "openai":
+        use_openai()
+
     if args.visualize:
         print_header("流程图可视化")
         from supply_chain_agent.graph import visualize_graph
@@ -310,9 +336,11 @@ def main():
 感谢使用跨境电商供应链优化系统！
 
 更多使用方式：
-  python run_demo.py --with-llm     # 使用LLM运行
-  python run_demo.py --visualize    # 查看流程图
-  python run_demo.py --help         # 查看帮助
+  python run_demo.py --with-llm                    # 使用默认LLM(智谱)运行
+  python run_demo.py --with-llm --provider openai  # 使用OpenAI运行
+  python run_demo.py --with-llm --provider zhipu   # 使用智谱GLM运行
+  python run_demo.py --visualize                   # 查看流程图
+  python run_demo.py --help                        # 查看帮助
     """)
 
 

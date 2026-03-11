@@ -31,14 +31,11 @@ class TestDemandForecastAgent:
     @pytest.fixture
     def agent(self):
         """创建Agent实例"""
-        # Mock LLM
+        # Mock LLM - 模拟返回 JSON 字符串
         mock_llm = MagicMock()
-        mock_llm.with_structured_output.return_value.invoke.return_value = MagicMock(
-            predicted_quantity=1500,
-            confidence_level=0.85,
-            reasoning="基于历史数据的趋势预测",
-            key_factors=["季节性增长", "市场趋势上升"],
-        )
+        mock_response = MagicMock()
+        mock_response.content = '''{"predicted_quantity": 1500, "confidence_level": 0.85, "reasoning": "基于历史数据的趋势预测", "key_factors": ["季节性增长", "市场趋势上升"]}'''
+        mock_llm.invoke.return_value = mock_response
         return DemandForecastAgent(llm=mock_llm)
 
     @pytest.fixture

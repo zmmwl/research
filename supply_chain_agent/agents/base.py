@@ -51,32 +51,41 @@ class BaseAgent(ABC):
         return self._llm
 
     def _create_llm(self, config) -> BaseChatModel:
-        """创建LLM实例"""
+        """创建LLM实例
+
+        支持:
+        - openai: OpenAI GPT系列
+        - zhipu: 智谱GLM系列 (兼容OpenAI接口)
+        """
         llm_config = config.llm
 
-        if llm_config.provider == "openai":
-            return ChatOpenAI(
-                model=llm_config.model_name,
-                temperature=llm_config.temperature,
-                max_tokens=llm_config.max_tokens,
-                api_key=llm_config.api_key,
-                base_url=llm_config.base_url,
-            )
-        elif llm_config.provider == "zhipu":
-            # 智谱GLM模型兼容OpenAI接口
-            return ChatOpenAI(
-                model=llm_config.model_name or "glm-4",
-                temperature=llm_config.temperature,
-                max_tokens=llm_config.max_tokens,
-                api_key=llm_config.api_key,
-                base_url=llm_config.base_url or "https://open.bigmodel.cn/api/paas/v4/",
-            )
+        # 构建LLM参数
+        llm_kwargs = {
+            "model": llm_config.model_name,
+            "temperature": llm_config.temperature,
+            "max_tokens": llm_config.max_tokens,
+            "request_timeout": getattr(llm_config, "request_timeout", 120),
+        }
+
+        # 根据provider设置不同的配置
+        if llm_config.provider == "zhipu":
+            # 智谱GLM - 使用配置中的base_url
+            llm_kwargs["api_key"] = llm_config.api_key
+            llm_kwargs["base_url"] = llm_config.base_url or "https://open.bigmodel.cn/api/coding/paas/v4"
+            self.logger.info(f"Using Zhipu GLM: {llm_config.model_name} @ {llm_kwargs['base_url']}")
+        elif llm_config.provider == "openai":
+            # OpenAI
+            llm_kwargs["api_key"] = llm_config.api_key
+            if llm_config.base_url:
+                llm_kwargs["base_url"] = llm_config.base_url
+            self.logger.info(f"Using OpenAI: {llm_config.model_name}")
         else:
-            # 默认使用OpenAI
-            return ChatOpenAI(
-                model="gpt-4o",
-                temperature=0.7,
-            )
+            # 默认使用OpenAI兼容接口
+            llm_kwargs["api_key"] = llm_config.api_key
+            if llm_config.base_url:
+                llm_kwargs["base_url"] = llm_config.base_url
+
+        return ChatOpenAI(**llm_kwargs)
 
     def __call__(self, state: SupplyChainState) -> Dict[str, Any]:
         """

@@ -207,16 +207,82 @@ class DemandForecastAgent(LLMEnabledAgent):
 
     def _get_llm_prediction(self, context: str) -> DemandForecastOutput:
         """调用LLM获取预测"""
+        import json
+        import re
+        import time
+
+        # 在 prompt 中明确要求返回纯 JSON
+        json_instruction = """
+
+重要：请直接返回JSON格式的结果，不要使用markdown代码块包裹，不要添加任何其他文字。"""
+
         messages = [
-            SystemMessage(content=self.system_prompt),
+            SystemMessage(content=self.system_prompt + json_instruction),
             HumanMessage(content=context),
         ]
 
-        # 使用structured output
-        structured_llm = self.llm.with_structured_output(DemandForecastOutput)
-        result = structured_llm.invoke(messages)
+        # ========== 调用前日志 ==========
+        self.logger.info(f"[{self.name}] ========== LLM 调用开始 ==========")
+        self.logger.info(f"[{self.name}] 模型: {self.llm.model_name}")
+        self.logger.info(f"[{self.name}] System Prompt 长度: {len(self.system_prompt)} 字符")
+        self.logger.info(f"[{self.name}] User Context 长度: {len(context)} 字符")
+        self.logger.debug(f"[{self.name}] System Prompt:\n{self.system_prompt[:500]}...")
+        self.logger.debug(f"[{self.name}] User Context:\n{context[:1000]}...")
 
-        return result
+        start_time = time.time()
+
+        # 直接调用 LLM，不使用 with_structured_output（智谱 GLM 不完全支持）
+        response = self.llm.invoke(messages)
+
+        elapsed_ms = (time.time() - start_time) * 1000
+
+        # ========== 调用后日志 ==========
+        self.logger.info(f"[{self.name}] ========== LLM 调用完成 ==========")
+        self.logger.info(f"[{self.name}] 耗时: {elapsed_ms:.1f}ms")
+
+        content = response.content
+
+        # 记录原始响应
+        self.logger.info(f"[{self.name}] 响应长度: {len(content)} 字符")
+        self.logger.debug(f"[{self.name}] 原始响应:\n{content}")
+
+        # 记录 token 使用情况（如果有的话）
+        if hasattr(response, 'usage_metadata') and response.usage_metadata:
+            usage = response.usage_metadata
+            self.logger.info(
+                f"[{self.name}] Token 使用: "
+                f"input={usage.get('input_tokens', 'N/A')}, "
+                f"output={usage.get('output_tokens', 'N/A')}, "
+                f"total={usage.get('total_tokens', 'N/A')}"
+            )
+        elif hasattr(response, 'response_metadata') and response.response_metadata:
+            # OpenAI 格式
+            usage = response.response_metadata.get('token_usage', {})
+            if usage:
+                self.logger.info(
+                    f"[{self.name}] Token 使用: "
+                    f"prompt={usage.get('prompt_tokens', 'N/A')}, "
+                    f"completion={usage.get('completion_tokens', 'N/A')}, "
+                    f"total={usage.get('total_tokens', 'N/A')}"
+                )
+
+        # 清理可能的 markdown 代码块包装
+        original_content = content
+        content = re.sub(r'^```(?:json)?\s*\n?', '', content.strip())
+        content = re.sub(r'\n?```\s*$', '', content.strip())
+
+        if original_content != content:
+            self.logger.info(f"[{self.name}] 已清理 markdown 代码块包装")
+
+        # 解析 JSON
+        try:
+            data = json.loads(content)
+            self.logger.info(f"[{self.name}] JSON 解析成功: {json.dumps(data, ensure_ascii=False)[:200]}")
+            return DemandForecastOutput(**data)
+        except json.JSONDecodeError as e:
+            self.logger.error(f"[{self.name}] JSON 解析失败: {e}")
+            self.logger.error(f"[{self.name}] 响应内容: {content[:500]}...")
+            raise ValueError(f"LLM 返回的不是有效的 JSON: {e}")
 
     def _fallback_prediction(
         self,

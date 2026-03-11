@@ -10,8 +10,11 @@ from supply_chain_agent.utils.config import (
     LLMConfig,
     LogisticsConfig,
     SupplierConfig,
+    LLM_PRESETS,
     get_config,
     set_config,
+    use_zhipu,
+    use_openai,
 )
 from supply_chain_agent.utils.logger import (
     get_logger,
@@ -29,8 +32,11 @@ __all__ = [
     "DatabaseConfig",
     "SupplierConfig",
     "LogisticsConfig",
+    "LLM_PRESETS",
     "get_config",
     "set_config",
+    "use_zhipu",
+    "use_openai",
     # 日志
     "setup_logger",
     "get_logger",

@@ -188,8 +188,11 @@ class TestGraphBuilder:
 
     def test_graph_execution_basic(self):
         """测试基本流程执行"""
-        # Mock LLM
+        # Mock LLM - 模拟返回 JSON 字符串
         mock_llm = MagicMock()
+        mock_response = MagicMock()
+        mock_response.content = '{"predicted_quantity": 1500, "confidence_level": 0.85, "reasoning": "测试预测", "key_factors": ["测试"]}'
+        mock_llm.invoke.return_value = mock_response
 
         # 创建图
         graph = create_supply_chain_graph(llm=mock_llm)
@@ -212,7 +215,12 @@ class TestGraphBuilder:
 
     def test_graph_execution_path(self):
         """测试执行路径记录"""
+        # Mock LLM - 模拟返回 JSON 字符串
         mock_llm = MagicMock()
+        mock_response = MagicMock()
+        mock_response.content = '{"predicted_quantity": 1500, "confidence_level": 0.85, "reasoning": "测试预测", "key_factors": ["测试"]}'
+        mock_llm.invoke.return_value = mock_response
+
         graph = create_supply_chain_graph(llm=mock_llm)
 
         initial_state = create_initial_state(
@@ -268,52 +276,24 @@ class TestIntegration:
         """创建Mock LLM"""
         llm = MagicMock()
 
-        # 模拟结构化输出
-        def mock_structured_output(schema):
-            mock_chain = MagicMock()
+        # 模拟直接调用 invoke 返回 JSON 字符串
+        def mock_invoke(messages):
+            mock_response = MagicMock()
+            # 根据消息内容判断返回什么 JSON
+            msg_str = str(messages)
+            if "demand" in msg_str.lower() or "预测" in msg_str:
+                mock_response.content = '{"predicted_quantity": 1500, "confidence_level": 0.85, "reasoning": "基于历史数据", "key_factors": ["季节性", "市场趋势"]}'
+            elif "supplier" in msg_str.lower() or "供应商" in msg_str:
+                mock_response.content = '{"recommended_supplier_id": "SUP-001", "reasoning": "综合评分最高", "risk_notes": []}'
+            elif "logistics" in msg_str.lower() or "物流" in msg_str:
+                mock_response.content = '{"recommended_method": "air", "reasoning": "时效成本平衡", "considerations": []}'
+            elif "decision" in msg_str.lower() or "决策" in msg_str:
+                mock_response.content = '{"action": "proceed", "supplier_id": "SUP-001", "order_quantity": 500, "logistics_method": "air", "reasoning": "最优方案", "risk_assessment": "medium"}'
+            else:
+                mock_response.content = '{}'
+            return mock_response
 
-            def mock_invoke(messages):
-                # 根据schema返回适当的mock数据
-                if hasattr(schema, "__name__"):
-                    name = schema.__name__
-                else:
-                    name = str(schema)
-
-                if "DemandForecast" in name or "forecast" in name.lower():
-                    return MagicMock(
-                        predicted_quantity=1500,
-                        confidence_level=0.85,
-                        reasoning="基于历史数据",
-                        key_factors=["季节性", "市场趋势"],
-                    )
-                elif "Supplier" in name:
-                    return MagicMock(
-                        recommended_supplier_id="SUP-001",
-                        reasoning="综合评分最高",
-                        risk_notes=[],
-                    )
-                elif "Logistics" in name:
-                    return MagicMock(
-                        recommended_method="air",
-                        reasoning="时效成本平衡",
-                        considerations=[],
-                    )
-                elif "Decision" in name:
-                    return MagicMock(
-                        action="proceed",
-                        supplier_id="SUP-001",
-                        order_quantity=500,
-                        logistics_method="air",
-                        reasoning="最优方案",
-                        risk_assessment="medium",
-                    )
-                else:
-                    return MagicMock()
-
-            mock_chain.invoke = mock_invoke
-            return mock_chain
-
-        llm.with_structured_output = mock_structured_output
+        llm.invoke = mock_invoke
         return llm
 
     def test_full_workflow(self, mock_llm):
