@@ -12,8 +12,8 @@ from typing import Optional, Literal
 LLM_PRESETS = {
     "zhipu": {
         "provider": "zhipu",
-        "model_name": "glm-4.7",
-        # "model_name": "glm-4.7-flash",
+        # "model_name": "glm-4.7",
+        "model_name": "glm-4.7-flash",
         "base_url": "https://open.bigmodel.cn/api/coding/paas/v4",
         # "base_url": "https://open.bigmodel.cn/api/paas/v4/",
         "api_key": "942b9d71715e4c39a069e7eee6d9ed98.1Uv3EAsWT5NMarDa",

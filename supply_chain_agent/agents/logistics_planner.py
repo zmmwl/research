@@ -4,6 +4,8 @@
 评估各种物流方案的时效和成本。
 """
 
+import json
+import re
 from typing import Any, Dict, List
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -145,15 +147,32 @@ class LogisticsPlannerAgent(LLMEnabledAgent):
         """调用LLM获取物流推荐"""
         context = self._build_recommendation_context(options, order_quantity, inventory_status)
 
+        # 添加 JSON 格式指令
+        json_instruction = """
+
+请严格按照以下 JSON 格式输出，不要添加任何其他内容：
+{
+    "recommended_method": "sea/air/express",
+    "reasoning": "推荐理由",
+    "considerations": ["注意事项1", "注意事项2"]
+}"""
+
         messages = [
-            SystemMessage(content=self.system_prompt),
+            SystemMessage(content=self.system_prompt + json_instruction),
             HumanMessage(content=context),
         ]
 
-        structured_llm = self.llm.with_structured_output(LogisticsRecommendation)
-        result = structured_llm.invoke(messages)
+        # 直接调用 LLM，不使用 with_structured_output（智谱 GLM 不完全支持）
+        response = self.llm.invoke(messages)
+        content = response.content
 
-        return result
+        # 清理可能的 markdown 代码块包装
+        content = re.sub(r'^```(?:json)?\s*\n?', '', content.strip())
+        content = re.sub(r'\n?```\s*$', '', content.strip())
+
+        # 解析 JSON
+        data = json.loads(content)
+        return LogisticsRecommendation(**data)
 
     def _build_recommendation_context(
         self,

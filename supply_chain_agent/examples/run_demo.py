@@ -237,6 +237,25 @@ def run_demo_with_llm():
 
     try:
         from langchain_openai import ChatOpenAI
+        # from langchain.globals import set_debug, set_verbose
+        # set_debug(True)
+        # set_verbose(True)
+
+        import openai
+
+        # 保存原始方法
+        _original_create = openai.resources.chat.completions.Completions.create
+
+        def patched_create(self, *args, **kwargs):
+            print("\n" + "=" * 60)
+            print("【底层 API 调用参数】")
+            print(f"args: {args}")
+            print(f"kwargs: {kwargs}")
+            print("=" * 60 + "\n")
+            return _original_create(self, *args, **kwargs)
+
+        # 替换方法
+        openai.resources.chat.completions.Completions.create = patched_create
 
         # 使用配置中的LLM设置
         llm_kwargs = {

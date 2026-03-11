@@ -4,6 +4,8 @@
 综合所有信息，做出最终采购决策。
 """
 
+import json
+import re
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -208,15 +210,35 @@ class OrderDecisionAgent(LLMEnabledAgent):
             product_info=product_info,
         )
 
+        # 添加 JSON 格式指令
+        json_instruction = """
+
+请严格按照以下 JSON 格式输出，不要添加任何其他内容：
+{
+    "action": "proceed/hold/split",
+    "supplier_id": "选定的供应商ID",
+    "order_quantity": 订购数量,
+    "logistics_method": "物流方式",
+    "reasoning": "决策理由",
+    "risk_assessment": "风险评估"
+}"""
+
         messages = [
-            SystemMessage(content=self.system_prompt),
+            SystemMessage(content=self.system_prompt + json_instruction),
             HumanMessage(content=context),
         ]
 
-        structured_llm = self.llm.with_structured_output(OrderDecisionOutput)
-        result = structured_llm.invoke(messages)
+        # 直接调用 LLM，不使用 with_structured_output（智谱 GLM 不完全支持）
+        response = self.llm.invoke(messages)
+        content = response.content
 
-        return result
+        # 清理可能的 markdown 代码块包装
+        content = re.sub(r'^```(?:json)?\s*\n?', '', content.strip())
+        content = re.sub(r'\n?```\s*$', '', content.strip())
+
+        # 解析 JSON
+        data = json.loads(content)
+        return OrderDecisionOutput(**data)
 
     def _build_decision_context(
         self,
